@@ -1,0 +1,15 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agent-memory",
+  "displayName": "Agent Memory",
+  "version": "0.1.0",
+  "description": "Distributed hybrid agent memory MCP server and nightly dream consolidation skill backed by Cloudflare D1 and homelab Qdrant.",
+  "author": "tianshome",
+  "license": "MIT",
+  "suggestedPrompts": [
+    "Recall relevant context for this project from agent memory",
+    "Store this architectural decision in long-term agent memory",
+    "Run the dream skill to consolidate recent AGY sessions into memory"
+  ],
+  "keywords": ["memory", "mcp", "dream", "qdrant", "cloudflare"]
+}

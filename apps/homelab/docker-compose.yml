@@ -1,0 +1,107 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: agent-memory-qdrant
+    restart: unless-stopped
+    runtime: runc
+    mem_limit: 10g
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - ${MEMORY_DATA_DIR:-/mnt/agent-memory-data}/qdrant:/qdrant/storage
+      - ./apps/homelab/qdrant/config.yaml:/qdrant/config/production.yaml:ro
+
+  llama-embed:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    container_name: agent-memory-embed
+    restart: unless-stopped
+    runtime: runc
+    mem_limit: 4g
+    ports:
+      - "127.0.0.1:8791:8791"
+    volumes:
+      - ${MEMORY_DATA_DIR:-/mnt/agent-memory-data}/models:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command:
+      - -m
+      - /models/Qwen3-Embedding-0.6B-Q8_0.gguf
+      - --embedding
+      - --pooling
+      - last
+      - -c
+      - "4096"
+      - -ub
+      - "4096"
+      - -b
+      - "4096"
+      - -np
+      - "4"
+      - -ngl
+      - "99"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8791"
+
+  llama-rerank:
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    container_name: agent-memory-rerank
+    restart: unless-stopped
+    runtime: runc
+    mem_limit: 4g
+    ports:
+      - "127.0.0.1:8792:8792"
+    volumes:
+      - ${MEMORY_DATA_DIR:-/mnt/agent-memory-data}/models:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command:
+      - -m
+      - /models/bge-reranker-v2-m3-Q8_0.gguf
+      - --reranking
+      - --pooling
+      - rank
+      - -c
+      - "2048"
+      - -ub
+      - "2048"
+      - -b
+      - "2048"
+      - -np
+      - "4"
+      - -ngl
+      - "99"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8792"
+
+  memory-node:
+    build:
+      context: .
+      dockerfile: apps/homelab/Dockerfile
+    container_name: agent-memory-node
+    restart: unless-stopped
+    runtime: runc
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:8790:8790"
+    env_file:
+      - .env
+    volumes:
+      - ${MEMORY_DATA_DIR:-/mnt/agent-memory-data}/sqlite:/data/sqlite
+    depends_on:
+      - qdrant
+      - llama-embed
+      - llama-rerank

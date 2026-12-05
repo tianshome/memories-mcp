@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "memory": {
+      "serverUrl": "https://__MEMORY_HOST__/mcp",
+      "headers": {
+        "Authorization": "Bearer __MCP_API_KEY__"
+      },
+      "timeoutSeconds": 60
+    }
+  }
+}

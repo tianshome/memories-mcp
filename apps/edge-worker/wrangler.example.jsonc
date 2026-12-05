@@ -1,0 +1,39 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "account_id": "<YOUR_CLOUDFLARE_ACCOUNT_ID>",
+  "name": "agent-memory-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "routes": [
+    {
+      "pattern": "memory.example.com",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "agent-memory-db",
+      "database_id": "<YOUR_D1_DATABASE_ID>",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vpc_services": [
+    {
+      "binding": "HOMELAB_VPC",
+      "service_id": "<YOUR_WORKERS_VPC_SERVICE_ID>",
+      "remote": true
+    }
+  ],
+  "vars": {
+    "HOMELAB_TIMEOUT_MS": "1500",
+    "DEFAULT_TENANT_ID": "default"
+  }
+}
