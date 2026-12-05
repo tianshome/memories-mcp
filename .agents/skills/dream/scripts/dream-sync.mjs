@@ -128,6 +128,8 @@ async function loadConfigValue(keyName, explicitSecretsPath, required = true) {
     if (parent === dir) break;
     dir = parent;
   }
+  const xdgConfigHome = process.env.XDG_CONFIG_HOME?.trim() || path.join(os.homedir(), ".config");
+  candidates.push(path.join(xdgConfigHome, "agy-memory", ".env.secrets"));
   candidates.push(path.join(os.homedir(), "memories-mcp", ".env.secrets"));
   candidates.push(path.join(os.homedir(), "memory-distributed", ".env.secrets"));
   candidates.push(

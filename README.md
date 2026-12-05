@@ -15,6 +15,7 @@ Distributed hybrid agent memory system combining a Cloudflare Workers + D1 edge 
 - `apps/homelab` (`@memory/homelab`): Homelab memory node (`Qdrant` + `llama.cpp` embedder/reranker + SQLite sync mirror) and `docker-compose.yml`.
 - `.agents/skills/dream`: Google Antigravity (AGY) `dream` skill (`SKILL.md`, `scripts/dream-sync.mjs`, `references/batch-schema.md`) for nightly local-grep consolidation of daily sessions into memory.
 - `plugins/agent-memory`: Agent Memory plugin manifest, guidelines (`rules/AGENTS.md`), and MCP client configuration template (`mcp_config.template.json`).
+- `scripts/install.sh`: One-line installer for deploying the global `agent-memory` AGY plugin and user-level `systemd` nightly dream timer (`agy-dream.timer`).
 - `scripts/run-dream.sh`: Non-interactive wrapper script for scheduled nightly `dream` consolidation runs.
 - `benchmarks`: Homelab CPU vs GPU (`Q8_0` / `FP16`) embedding and reranking benchmark scripts and reports.
 - `test/e2e-failover.mjs`: Live end-to-end MCP, semantic recall, and failover/recovery chaos verification suite.
@@ -50,6 +51,40 @@ All real secrets, tokens, hostnames, and Cloudflare resource identifiers are exc
 
 1. Copy `.env.example` to `.env.secrets` (gitignored, `chmod 600`) and configure `MCP_API_KEY`, `INTERNAL_SYNC_SECRET`, and `MEMORY_BASE_URL` (plus `MCP_BASE_URL` and `HOMELAB_SSH_TARGET` if running `test/e2e-failover.mjs`).
 2. Configure your MCP client using `plugins/agent-memory/mcp_config.template.json` as a reference (if writing a concrete file locally inside `plugins/agent-memory/`, name it `mcp_config.json`, which is gitignored).
+
+## Quick Client Install (User-level systemd + AGY)
+
+Install the global `agent-memory` AGY plugin (`~/.gemini/config/plugins/agent-memory`), standalone runner (`~/.local/bin/agy-dream`), XDG secrets (`~/.config/agy-memory/.env.secrets`), and nightly 03:00 `systemd --user` timer (`agy-dream.timer`) in one command:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tianshome/memories-mcp/main/scripts/install.sh | bash
+```
+
+Non-interactive deployment from an existing `.env.secrets` file (with explicit timezone):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tianshome/memories-mcp/main/scripts/install.sh | bash -s -- --secrets-file /path/to/.env.secrets --tz America/Toronto
+```
+
+Non-interactive deployment via environment variables:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tianshome/memories-mcp/main/scripts/install.sh | \
+  MEMORY_BASE_URL=https://memory.example.com \
+  MCP_API_KEY=your-mcp-key \
+  INTERNAL_SYNC_SECRET=your-sync-secret \
+  DREAM_TZ=America/Toronto \
+  bash
+```
+
+Operations & cleanup:
+
+```bash
+systemctl --user status agy-dream.timer
+systemctl --user start agy-dream.service   # trigger immediately (or run: agy-dream)
+journalctl --user -u agy-dream.service -f
+curl -fsSL https://raw.githubusercontent.com/tianshome/memories-mcp/main/scripts/install.sh | bash -s -- --uninstall
+```
 
 ## Commands
 

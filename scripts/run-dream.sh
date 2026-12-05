@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export TZ="${DREAM_TZ:-UTC}"
+if [ -n "${DREAM_TZ:-}" ]; then
+  export TZ="$DREAM_TZ"
+fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 NVM_NODE_DIR="$(ls -d "$HOME/.nvm/versions/node/"* 2>/dev/null | sort -V | tail -n 1 || true)"
-EXTRA_PATH="$HOME/.local/bin:$HOME/.bun/bin"
+EXTRA_PATH="$HOME/.local/bin:$HOME/.gemini/antigravity-cli/bin:$HOME/.volta/bin:$HOME/.bun/bin"
 if [ -n "$NVM_NODE_DIR" ] && [ -d "$NVM_NODE_DIR/bin" ]; then
   EXTRA_PATH="$NVM_NODE_DIR/bin:$EXTRA_PATH"
 fi
@@ -41,11 +43,23 @@ find "$LOG_DIR" -maxdepth 1 -type f -name 'dream-*.log' -mtime +30 -delete 2>/de
 DREAM_SINCE="${DREAM_SINCE:-24h}"
 DREAM_TIMEOUT="${DREAM_TIMEOUT:-25m}"
 DREAM_MODEL="${DREAM_MODEL:-}"
-DREAM_WORKDIR="${DREAM_WORKDIR:-$REPO_ROOT}"
+if [ -z "${DREAM_WORKDIR:-}" ]; then
+  if [ -f "$REPO_ROOT/.agents/skills/dream/SKILL.md" ]; then
+    DREAM_WORKDIR="$REPO_ROOT"
+  else
+    DREAM_WORKDIR="$HOME"
+  fi
+fi
 export DREAM_OUT_DIR="${DREAM_OUT_DIR:-/dev/shm/agy-dream}"
 
+XDG_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
 if [ -z "${MEMORY_BASE_URL:-}" ]; then
-  for env_file in "$REPO_ROOT/.env.secrets" "$HOME/.gemini/config/plugins/agent-memory/.env.secrets"; do
+  for env_file in \
+    "$XDG_CONFIG_DIR/agy-memory/.env.secrets" \
+    "$REPO_ROOT/.env.secrets" \
+    "$HOME/.gemini/config/plugins/agent-memory/.env.secrets" \
+    "$HOME/memories-mcp/.env.secrets" \
+    "$HOME/memory-distributed/.env.secrets"; do
     if [ -f "$env_file" ]; then
       line="$(grep -E '^[[:space:]]*MEMORY_BASE_URL[[:space:]]*=' "$env_file" | head -n 1 || true)"
       if [ -n "$line" ]; then
@@ -59,6 +73,15 @@ if [ -z "${MEMORY_BASE_URL:-}" ]; then
     fi
   done
 fi
+
+if [ -z "${MEMORY_BASE_URL:-}" ]; then
+  echo "[run-dream] ERROR: MEMORY_BASE_URL is not set and was not found in .env.secrets." >&2
+  exit 1
+fi
+while [[ "$MEMORY_BASE_URL" == */ ]]; do
+  MEMORY_BASE_URL="${MEMORY_BASE_URL%/}"
+done
+export MEMORY_BASE_URL
 
 if [ -f "$HOME/.gemini/config/plugins/agent-memory/skills/dream/scripts/dream-sync.mjs" ]; then
   DREAM_SCRIPT="$HOME/.gemini/config/plugins/agent-memory/skills/dream/scripts/dream-sync.mjs"
@@ -89,7 +112,7 @@ Execute these steps precisely:
 2. Run \`node \"${DREAM_SCRIPT}\" sessions --since \"${DREAM_SINCE}\" --clean --exclude-id <your-current-conversation-id>\` (substituting your own conversation ID from \`<user_information>\`).
 3. Inspect \`${DREAM_OUT_DIR}/sessions-index.json\`. If \`session_count\` is 0 and no memory hygiene is needed, skip to Step 5. Otherwise, read or grep \`${DREAM_OUT_DIR}/sessions/\` and \`${DREAM_OUT_DIR}/memories/\` (use \`grep -rn\` / \`grep -rni\` or file-reading tools if \`rg\` is not installed) to identify durable \`fact\`, \`preference\`, \`decision\`, or \`procedural\` knowledge worth storing, superseding (\`mode: \"supersede\"\` with \`expected_sync_seq\` from frontmatter), consolidating, or enriching (\`enriched_terms\`). Skip transient debugging chatter and NEVER store secrets, API keys, tokens, or passwords. Use clear scopes such as \`cluster:<name>\`, \`project:<name>\`, or \`global\`.
 4. If any operations are warranted, write \`${DREAM_OUT_DIR}/plan.json\` matching \`references/batch-schema.md\`, run \`node \"${DREAM_SCRIPT}\" apply \"${DREAM_OUT_DIR}/plan.json\" --dry-run\`, then run \`node \"${DREAM_SCRIPT}\" apply \"${DREAM_OUT_DIR}/plan.json\"\` (resolving any \`expected_sync_seq\` conflicts if reported). If zero durable updates are warranted, skip \`apply\`.
-5. Verify \`curl -fsS ${MEMORY_BASE_URL:-https://memory.example.com}/health\` confirms \`d1.ok === true\`, run \`node \"${DREAM_SCRIPT}\" cleanup\`, and output a concise summary of sessions reviewed, operation counts (store/supersede/enrich/link/forget), any conflicts, and final \`d1.latest_seq\` / \`homelab.last_seq\`."
+5. Verify \`curl -fsS ${MEMORY_BASE_URL}/health\` confirms \`d1.ok === true\`, run \`node \"${DREAM_SCRIPT}\" cleanup\`, and output a concise summary of sessions reviewed, operation counts (store/supersede/enrich/link/forget), any conflicts, and final \`d1.latest_seq\` / \`homelab.last_seq\`."
 
 cd "$DREAM_WORKDIR"
 
